@@ -34,6 +34,8 @@ The view layer handles menus and console output. The service layer checks input 
 
 - Register a new account
 - Login using BCrypt password verification
+- Use the same username/password login screen for both admin and user accounts; the role decides which dashboard opens
+- Reject registration when the username or email already exists, even if the old account is archived
 - Open the correct dashboard based on the account role
 - Logout without closing the program
 - Exit only from the main authentication menu
