@@ -7,6 +7,17 @@ The application has two account roles:
 - `ADMIN` manages the catalog, users, playlists, and playlist songs.
 - `USER` browses the catalog and manages personal playlists only.
 
+## Instructor Login Accounts
+
+After importing `schema.sql`, the instructor can log in using these sample accounts:
+
+| Role | Username | Password |
+|---|---|---|
+| Admin | `admin` | `admin123` |
+| User | `user` | `user123` |
+
+The database stores BCrypt password hashes. The values in the Password column above are the plain-text credentials used in the login screen.
+
 ## Overview
 
 The program follows a layered structure:
