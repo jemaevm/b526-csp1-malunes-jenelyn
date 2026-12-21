@@ -2,10 +2,14 @@ package com.joysistvi.recordingapp;
 
 import com.joysistvi.recordingapp.cliview.AlbumView;
 import com.joysistvi.recordingapp.cliview.ArtistView;
+import com.joysistvi.recordingapp.cliview.BrowseCatalogView;
+import com.joysistvi.recordingapp.cliview.ConsoleHelper;
+import com.joysistvi.recordingapp.cliview.MyPlaylistView;
 import com.joysistvi.recordingapp.cliview.PlaylistView;
 import com.joysistvi.recordingapp.cliview.SongView;
 import com.joysistvi.recordingapp.cliview.UserView;
 import com.joysistvi.recordingapp.config.DbConnection;
+import com.joysistvi.recordingapp.model.User;
 import com.joysistvi.recordingapp.repository.AlbumRepository;
 import com.joysistvi.recordingapp.repository.AlbumRepositoryImpl;
 import com.joysistvi.recordingapp.repository.ArtistRepository;
@@ -28,7 +32,7 @@ import com.joysistvi.recordingapp.service.UserService;
 import com.joysistvi.recordingapp.service.UserServiceImpl;
 import java.util.Scanner;
 
-// Starting point
+// Starting point and simple role-based menu router.
 public class App {
 
     private final Scanner scanner;
@@ -37,15 +41,20 @@ public class App {
     private final AlbumView albumView;
     private final PlaylistView playlistView;
     private final UserView userView;
+    private final BrowseCatalogView browseCatalogView;
+    private final MyPlaylistView myPlaylistView;
 
     public App(Scanner scanner, SongView songView, ArtistView artistView, AlbumView albumView,
-               PlaylistView playlistView, UserView userView) {
+               PlaylistView playlistView, UserView userView,
+               BrowseCatalogView browseCatalogView, MyPlaylistView myPlaylistView) {
         this.scanner = scanner;
         this.songView = songView;
         this.artistView = artistView;
         this.albumView = albumView;
         this.playlistView = playlistView;
         this.userView = userView;
+        this.browseCatalogView = browseCatalogView;
+        this.myPlaylistView = myPlaylistView;
     }
 
     public static void main(String[] args) {
@@ -62,23 +71,80 @@ public class App {
         AlbumService albumService = new AlbumServiceImpl(albumRepository, artistRepository);
         SongService songService = new SongServiceImpl(songRepository, albumRepository);
         UserService userService = new UserServiceImpl(userRepository);
-        PlaylistService playlistService = new PlaylistServiceImpl(playlistRepository, userRepository);
+        PlaylistService playlistService = new PlaylistServiceImpl(playlistRepository, userRepository, songRepository);
 
         ArtistView artistView = new ArtistView(artistService, scanner);
         AlbumView albumView = new AlbumView(albumService, scanner);
         SongView songView = new SongView(songService, scanner);
-        PlaylistView playlistView = new PlaylistView(playlistService, scanner);
+        PlaylistView playlistView = new PlaylistView(playlistService, songService, scanner);
         UserView userView = new UserView(userService, scanner);
+        BrowseCatalogView browseCatalogView = new BrowseCatalogView(artistView, albumView, songView, scanner);
+        MyPlaylistView myPlaylistView = new MyPlaylistView(playlistService, songService, scanner);
 
-        App app = new App(scanner, songView, artistView, albumView, playlistView, userView);
-        app.dashboard();
-        System.out.println("Thank you for using Recording Studio.");
+        App app = new App(scanner, songView, artistView, albumView, playlistView,
+                userView, browseCatalogView, myPlaylistView);
+        app.run();
     }
 
-    private void dashboard() {
+    public void run() {
+        boolean running = true;
+        while (running) {
+            ConsoleHelper.clearScreen();
+            printAuthenticationMenu();
+            int choice = ConsoleHelper.readInt(scanner, "Choose an option: ");
+
+            switch (choice) {
+                case 1 -> {
+                    User loggedIn = userView.promptLogin();
+                    if (loggedIn == null) {
+                        ConsoleHelper.pause(scanner);
+                    } else {
+                        ConsoleHelper.pause(scanner);
+                        if (isAdmin(loggedIn)) {
+                            showAdminDashboard(loggedIn);
+                        } else {
+                            showUserDashboard(loggedIn);
+                        }
+                        System.out.println("Logout successful. Returning to the authentication menu.");
+                        ConsoleHelper.pause(scanner);
+                    }
+                }
+                case 2 -> {
+                    userView.promptCreateUser();
+                    ConsoleHelper.pause(scanner);
+                }
+                case 0 -> {
+                    System.out.println("Thank you for using Recording Studio. Goodbye!");
+                    running = false;
+                }
+                default -> {
+                    System.out.println("Invalid choice. Please try again.");
+                    ConsoleHelper.pause(scanner);
+                }
+            }
+        }
+    }
+
+    private void printAuthenticationMenu() {
+        System.out.println("=== RECORDING STUDIO ===");
+        System.out.println("1. Login");
+        System.out.println("2. Register");
+        System.out.println("0. Exit");
+    }
+
+    private void showAdminDashboard(User admin) {
         while (true) {
-            printDashboardMenu();
-            int choice = promptForInt("Choice: ");
+            ConsoleHelper.clearScreen();
+            System.out.println("=== ADMIN DASHBOARD ===");
+            System.out.println("Account: " + admin.getUsername() + " (ADMIN)");
+            System.out.println("1. Song Management");
+            System.out.println("2. Artist Management");
+            System.out.println("3. Album Management");
+            System.out.println("4. Playlist Management");
+            System.out.println("5. Users Management");
+            System.out.println("0. Logout");
+
+            int choice = ConsoleHelper.readInt(scanner, "Choose an option: ");
             switch (choice) {
                 case 1 -> songView.handleMenu();
                 case 2 -> artistView.handleMenu();
@@ -88,30 +154,39 @@ public class App {
                 case 0 -> {
                     return;
                 }
-                default -> System.out.println("Invalid choice. Please try again.");
+                default -> {
+                    System.out.println("Invalid choice. Please try again.");
+                    ConsoleHelper.pause(scanner);
+                }
             }
         }
     }
 
-    private void printDashboardMenu() {
-        System.out.println("\n=== RECORDING STUDIO ===");
-        System.out.println("1. Song Management");
-        System.out.println("2. Artist Management");
-        System.out.println("3. Album Management");
-        System.out.println("4. Playlist Management");
-        System.out.println("5. Users Management");
-        System.out.println("0. Back");
-    }
-
-    private int promptForInt(String promptMessage) {
+    private void showUserDashboard(User user) {
         while (true) {
-            System.out.print(promptMessage);
-            String input = scanner.nextLine().trim();
-            try {
-                return Integer.parseInt(input);
-            } catch (NumberFormatException e) {
-                System.out.println("Invalid input. Please enter a valid number.");
+            ConsoleHelper.clearScreen();
+            System.out.println("=== USER DASHBOARD ===");
+            System.out.println("Account: " + user.getUsername() + " (USER)");
+            System.out.println("1. Browse Music Catalog");
+            System.out.println("2. My Playlists");
+            System.out.println("0. Logout");
+
+            int choice = ConsoleHelper.readInt(scanner, "Choose an option: ");
+            switch (choice) {
+                case 1 -> browseCatalogView.handleMenu();
+                case 2 -> myPlaylistView.handleMenu(user);
+                case 0 -> {
+                    return;
+                }
+                default -> {
+                    System.out.println("Invalid choice. Please try again.");
+                    ConsoleHelper.pause(scanner);
+                }
             }
         }
+    }
+
+    private boolean isAdmin(User user) {
+        return user != null && "ADMIN".equalsIgnoreCase(user.getRole());
     }
 }

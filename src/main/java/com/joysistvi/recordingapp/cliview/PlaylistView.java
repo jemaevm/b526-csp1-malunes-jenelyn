@@ -1,21 +1,26 @@
 package com.joysistvi.recordingapp.cliview;
 
 import com.joysistvi.recordingapp.model.Playlist;
+import com.joysistvi.recordingapp.model.Song;
 import com.joysistvi.recordingapp.service.PlaylistService;
+import com.joysistvi.recordingapp.service.SongService;
 import java.util.List;
 import java.util.Scanner;
 
 public class PlaylistView {
     private final PlaylistService playlistService;
+    private final SongService songService;
     private final Scanner scanner;
 
-    public PlaylistView(PlaylistService playlistService, Scanner scanner) {
+    public PlaylistView(PlaylistService playlistService, SongService songService, Scanner scanner) {
         this.playlistService = playlistService;
+        this.songService = songService;
         this.scanner = scanner;
     }
 
     public void handleMenu() {
         while (true) {
+            ConsoleHelper.clearScreen();
             printPlaylistMenu();
             int choice = promptForInt("Choose an option: ");
 
@@ -46,6 +51,18 @@ public class PlaylistView {
                 }
                 case 7 -> {
                     promptDeletePlaylist();
+                    pressEnterToContinue();
+                }
+                case 8 -> {
+                    promptViewPlaylistSongs();
+                    pressEnterToContinue();
+                }
+                case 9 -> {
+                    promptAddSongToPlaylist();
+                    pressEnterToContinue();
+                }
+                case 10 -> {
+                    promptRemoveSongFromPlaylist();
                     pressEnterToContinue();
                 }
                 case 0 -> {
@@ -164,8 +181,64 @@ public class PlaylistView {
                 matches, "No matching active playlists found.");
     }
 
+    public void promptViewPlaylistSongs() {
+        System.out.println("\n=== VIEW PLAYLIST SONGS ===");
+        displayAllPlaylists();
+        int playlistId = promptForInt("Playlist ID: ");
+        Playlist playlist = playlistService.getPlaylistById(playlistId);
+        if (playlist == null) {
+            System.out.println("Playlist not found or invalid ID.");
+            return;
+        }
+
+        printSongTable("\n----- Songs in " + playlist.getName() + " -----",
+                playlistService.getSongsInPlaylist(playlistId),
+                "This playlist is empty.");
+    }
+
+    public void promptAddSongToPlaylist() {
+        System.out.println("\n=== ADD SONG TO PLAYLIST ===");
+        displayAllPlaylists();
+        int playlistId = promptForInt("Playlist ID: ");
+        Playlist playlist = playlistService.getPlaylistById(playlistId);
+        if (playlist == null) {
+            System.out.println("Playlist not found or invalid ID.");
+            return;
+        }
+
+        printSongTable("\n----- Catalog Songs -----",
+                songService.getAllActiveSongs(),
+                "No active catalog songs found.");
+        int songId = promptForInt("Song ID to add: ");
+        boolean added = playlistService.addSongToPlaylist(playlistId, songId);
+        System.out.println(added
+                ? "Song added successfully."
+                : "Song was not added. It may already be in the playlist or the ID may be wrong.");
+    }
+
+    public void promptRemoveSongFromPlaylist() {
+        System.out.println("\n=== REMOVE SONG FROM PLAYLIST ===");
+        displayAllPlaylists();
+        int playlistId = promptForInt("Playlist ID: ");
+        Playlist playlist = playlistService.getPlaylistById(playlistId);
+        if (playlist == null) {
+            System.out.println("Playlist not found or invalid ID.");
+            return;
+        }
+
+        List<Song> songs = playlistService.getSongsInPlaylist(playlistId);
+        printSongTable("\n----- Songs in " + playlist.getName() + " -----", songs, "This playlist is empty.");
+        if (songs == null || songs.isEmpty()) {
+            return;
+        }
+
+        int songId = promptForInt("Song ID to remove: ");
+        boolean removed = playlistService.removeSongFromPlaylist(playlistId, songId);
+        System.out.println(removed ? "Song removed successfully." : "Song was not removed.");
+    }
+
     private void printPlaylistMenu() {
-        System.out.println("\n=== PLAYLIST MANAGEMENT ===");
+        System.out.println("=== PLAYLIST MANAGEMENT ===");
         System.out.println("1. View All Active Playlists");
         System.out.println("2. Create Playlist");
         System.out.println("3. Update Playlist");
@@ -173,6 +246,9 @@ public class PlaylistView {
         System.out.println("5. Archive Playlist");
         System.out.println("6. Restore Playlist");
         System.out.println("7. Delete Playlist");
+        System.out.println("8. View Songs in Playlist");
+        System.out.println("9. Add Song to Playlist");
+        System.out.println("10. Remove Song from Playlist");
         System.out.println("0. Back");
     }
 
@@ -186,7 +262,7 @@ public class PlaylistView {
 
         if (playlists == null || playlists.isEmpty()) {
             String message = emptyMessage == null || emptyMessage.isEmpty() ? "No playlists found." : emptyMessage;
-            System.out.printf("| %-62s |%n", truncate(message, 62));
+            System.out.printf("| %-63s |%n", truncate(message, 63));
             System.out.println(border);
             return;
         }
@@ -199,6 +275,32 @@ public class PlaylistView {
                     truncate(name, 25),
                     playlist.getUserId(),
                     truncate(username, 18));
+        }
+        System.out.println(border);
+    }
+
+    private void printSongTable(String header, List<Song> songs, String emptyMessage) {
+        String border = "+------+---------------------------+-----------------+------------+---------------------------+";
+
+        System.out.println("\n" + header);
+        System.out.println(border);
+        System.out.printf("| %-4s | %-25s | %-15s | %-10s | %-25s |%n",
+                "ID", "Song Title", "Genre", "Length", "Album Name");
+        System.out.println(border);
+
+        if (songs == null || songs.isEmpty()) {
+            System.out.printf("| %-91s |%n", truncate(emptyMessage, 91));
+            System.out.println(border);
+            return;
+        }
+
+        for (Song song : songs) {
+            System.out.printf("| %-4d | %-25s | %-15s | %-10s | %-25s |%n",
+                    song.getId(),
+                    truncate(song.getTitle(), 25),
+                    truncate(song.getGenre(), 15),
+                    truncate(song.getLength(), 10),
+                    truncate(song.getAlbumName(), 25));
         }
         System.out.println(border);
     }

@@ -16,6 +16,7 @@ public class UserView {
 
     public void handleMenu() {
         while (true) {
+            ConsoleHelper.clearScreen();
             printUserMenu();
             int choice = promptForInt("Choose an option: ");
 
@@ -116,8 +117,7 @@ public class UserView {
         String role = promptOptionalString("Role (ADMIN/USER)", current.getRole());
 
         System.out.print("New password (Enter to keep current): ");
-        String passwordInput = scanner.nextLine().trim();
-        String password = passwordInput.isEmpty() ? current.getPassword() : passwordInput;
+        String password = scanner.nextLine().trim();
 
         boolean updated = userService.updateUser(id, username, password, email, role);
         if (updated) {
@@ -183,7 +183,7 @@ public class UserView {
     }
 
     private void printUserMenu() {
-        System.out.println("\n=== USERS MANAGEMENT ===");
+        System.out.println("=== USERS MANAGEMENT ===");
         System.out.println("1. View All Active Users");
         System.out.println("2. Create User");
         System.out.println("3. Update User");
@@ -204,7 +204,7 @@ public class UserView {
 
         if (users == null || users.isEmpty()) {
             String message = emptyMessage == null || emptyMessage.isEmpty() ? "No users found." : emptyMessage;
-            System.out.printf("| %-66s |%n", truncate(message, 66));
+            System.out.printf("| %-67s |%n", truncate(message, 67));
             System.out.println(border);
             return;
         }

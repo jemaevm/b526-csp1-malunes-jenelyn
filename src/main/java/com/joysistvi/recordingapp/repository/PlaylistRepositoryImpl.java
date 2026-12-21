@@ -2,6 +2,7 @@ package com.joysistvi.recordingapp.repository;
 
 import com.joysistvi.recordingapp.config.DbConnection;
 import com.joysistvi.recordingapp.model.Playlist;
+import com.joysistvi.recordingapp.model.Song;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -187,6 +188,172 @@ public class PlaylistRepositoryImpl implements PlaylistRepository {
             System.out.println("Playlist repository error in findById: " + e.getMessage());
         }
         return null;
+    }
+
+    @Override
+    public List<Playlist> findAllActiveByUserId(int userId) {
+        List<Playlist> playlists = new ArrayList<>();
+        String sql = "SELECT playlists.id AS playlist_id, playlists.name AS playlist_name, playlists.user_id, "
+                + "users.username, playlists.is_archived AS playlist_archived "
+                + "FROM playlists "
+                + "JOIN users ON playlists.user_id = users.id "
+                + "WHERE playlists.is_archived = 0 AND playlists.user_id = ? "
+                + "ORDER BY playlists.id ASC";
+
+        try (Connection connection = dbConnection.connect();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, userId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    playlists.add(toPlaylist(resultSet));
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println("Playlist repository error in findAllActiveByUserId: " + e.getMessage());
+        }
+        return playlists;
+    }
+
+    @Override
+    public List<Playlist> findAllArchivedByUserId(int userId) {
+        List<Playlist> playlists = new ArrayList<>();
+        String sql = "SELECT playlists.id AS playlist_id, playlists.name AS playlist_name, playlists.user_id, "
+                + "users.username, playlists.is_archived AS playlist_archived "
+                + "FROM playlists "
+                + "JOIN users ON playlists.user_id = users.id "
+                + "WHERE playlists.is_archived = 1 AND playlists.user_id = ? "
+                + "ORDER BY playlists.id ASC";
+
+        try (Connection connection = dbConnection.connect();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, userId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    playlists.add(toPlaylist(resultSet));
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println("Playlist repository error in findAllArchivedByUserId: " + e.getMessage());
+        }
+        return playlists;
+    }
+
+    @Override
+    public List<Playlist> searchByNameAndUserId(String keyword, int userId) {
+        List<Playlist> playlists = new ArrayList<>();
+        String sql = "SELECT playlists.id AS playlist_id, playlists.name AS playlist_name, playlists.user_id, "
+                + "users.username, playlists.is_archived AS playlist_archived "
+                + "FROM playlists "
+                + "JOIN users ON playlists.user_id = users.id "
+                + "WHERE playlists.is_archived = 0 AND playlists.user_id = ? AND playlists.name LIKE ? "
+                + "ORDER BY playlists.id ASC";
+
+        try (Connection connection = dbConnection.connect();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, userId);
+            statement.setString(2, "%" + keyword + "%");
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    playlists.add(toPlaylist(resultSet));
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println("Playlist repository error in searchByNameAndUserId: " + e.getMessage());
+        }
+        return playlists;
+    }
+
+    @Override
+    public Playlist findByIdAndUserId(int id, int userId) {
+        String sql = "SELECT playlists.id AS playlist_id, playlists.name AS playlist_name, playlists.user_id, "
+                + "users.username, playlists.is_archived AS playlist_archived "
+                + "FROM playlists "
+                + "JOIN users ON playlists.user_id = users.id "
+                + "WHERE playlists.id = ? AND playlists.user_id = ?";
+
+        try (Connection connection = dbConnection.connect();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, id);
+            statement.setInt(2, userId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (resultSet.next()) {
+                    return toPlaylist(resultSet);
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println("Playlist repository error in findByIdAndUserId: " + e.getMessage());
+        }
+        return null;
+    }
+
+    @Override
+    public List<Song> findSongsByPlaylistId(int playlistId) {
+        List<Song> songs = new ArrayList<>();
+        String sql = "SELECT songs.id, songs.title, songs.genre, songs.length, songs.album_id, "
+                + "albums.name AS album_name, songs.is_archived "
+                + "FROM playlist_songs "
+                + "JOIN songs ON playlist_songs.song_id = songs.id "
+                + "JOIN albums ON songs.album_id = albums.id "
+                + "WHERE playlist_songs.playlist_id = ? AND songs.is_archived = 0 "
+                + "ORDER BY songs.title ASC";
+
+        try (Connection connection = dbConnection.connect();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, playlistId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    songs.add(new Song(
+                            resultSet.getInt("id"),
+                            resultSet.getString("title"),
+                            resultSet.getString("genre"),
+                            resultSet.getString("length"),
+                            resultSet.getInt("album_id"),
+                            resultSet.getString("album_name"),
+                            resultSet.getBoolean("is_archived")
+                    ));
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println("Playlist repository error in findSongsByPlaylistId: " + e.getMessage());
+        }
+        return songs;
+    }
+
+    @Override
+    public boolean addSongToPlaylist(int playlistId, int songId) {
+        String sql = "INSERT IGNORE INTO playlist_songs (playlist_id, song_id) VALUES (?, ?)";
+
+        try (Connection connection = dbConnection.connect();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, playlistId);
+            statement.setInt(2, songId);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.out.println("Playlist repository error in addSongToPlaylist: " + e.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    public boolean removeSongFromPlaylist(int playlistId, int songId) {
+        String sql = "DELETE FROM playlist_songs WHERE playlist_id = ? AND song_id = ?";
+
+        try (Connection connection = dbConnection.connect();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setInt(1, playlistId);
+            statement.setInt(2, songId);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.out.println("Playlist repository error in removeSongFromPlaylist: " + e.getMessage());
+            return false;
+        }
     }
 
     private Playlist toPlaylist(ResultSet resultSet) throws SQLException {

@@ -201,6 +201,26 @@ public class UserRepositoryImpl implements UserRepository {
         return null;
     }
 
+    @Override
+    public User findByEmail(String email) {
+        String sql = "SELECT id, username, password, email, role, is_archived "
+                + "FROM users WHERE email = ? AND is_archived = 0";
+
+        try (Connection connection = dbConnection.connect();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, email);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (resultSet.next()) {
+                    return toUser(resultSet);
+                }
+            }
+        } catch (SQLException e) {
+            System.out.println("User repository error in findByEmail: " + e.getMessage());
+        }
+        return null;
+    }
+
     private User toUser(ResultSet resultSet) throws SQLException {
         return new User(
                 resultSet.getInt("id"),

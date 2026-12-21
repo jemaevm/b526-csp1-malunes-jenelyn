@@ -17,7 +17,8 @@ public class ArtistView {
 
     public void handleMenu() {
         while (true) {
-            System.out.println("\n=== ARTIST MANAGEMENT ===");
+            ConsoleHelper.clearScreen();
+            System.out.println("=== ARTIST MANAGEMENT ===");
             System.out.println("1. View All Active Artists");
             System.out.println("2. Create Artist");
             System.out.println("3. Update Artist");
